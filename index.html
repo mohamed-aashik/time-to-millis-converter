@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Milliseconds ⇄ Date/Time (Time Zones)</title>
+    <meta name="description" content="Convert date+time+timezone ⇄ Unix epoch milliseconds with DST/ambiguity handling." />
+    <!-- Bootstrap 5 -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+    <!-- Flatpickr (calendar/time picker) -->
+    <link href="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.css" rel="stylesheet" />
+    <link rel="stylesheet" href="styles.css" />
+    <!-- Luxon (loaded at runtime in browser) -->
+    <script src="https://cdn.jsdelivr.net/npm/luxon@3/build/global/luxon.min.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.js"></script>
+  </head>
+  <body>
+    <header class="app-header">
+      <h1>Milliseconds ⇄ Date/Time</h1>
+      <p class="subtitle">Timezone-aware converter with DST handling</p>
+    </header>
+
+    <main>
+      <section class="single-card card shadow-sm" aria-labelledby="single-title">
+        <div class="card-body">
+          <h2 id="single-title" class="single-title">Date-Time Converter</h2>
+
+          <div class="mb-3">
+            <label for="ui-zone" class="form-label single-label">Timezone</label>
+            <div class="input-group">
+              <span class="input-group-text"><span class="icon search" aria-hidden="true"></span></span>
+              <input id="ui-zone" class="form-control" list="tz-list" autocomplete="off" placeholder="Type a timezone e.g. Asia/Kolkata" />
+            </div>
+          </div>
+
+          <div class="form-check form-switch mb-3">
+            <input class="form-check-input" type="checkbox" role="switch" id="ui-ms-toggle">
+            <label class="form-check-label single-label" for="ui-ms-toggle">Show milliseconds</label>
+          </div>
+
+          <div id="block-dt" class="mb-3">
+            <label for="ui-datetime" class="form-label single-label with-icon"><span class="icon calendar" aria-hidden="true"></span> <span id="label-datetime">Date and Time Input</span></label>
+            <div class="input-group">
+              <input id="ui-datetime" class="form-control" type="text" placeholder="dd/mm/yyyy, --:--:--" />
+            </div>
+          </div>
+
+          <div id="swap-area" class="text-center arrow-area">
+            <button id="swap-mode" type="button" class="btn btn-outline-secondary btn-sm" aria-pressed="false" aria-label="Swap input and output">↕︎</button>
+          </div>
+
+          <div id="block-ms" class="mb-2">
+            <label for="ui-ms-output" class="form-label single-label with-icon"><span class="icon clock"></span> <span id="label-ms">Milliseconds Output (Unix Timestamp)</span></label>
+            <input id="ui-ms-output" class="form-control" type="text" readonly />
+          </div>
+
+          <p class="single-note">All conversions are performed in real-time with timezone support</p>
+        </div>
+      </section>
+
+      <div class="container old">
+      <section class="card" aria-labelledby="left-title">
+        <h2 id="left-title">Date → Milliseconds</h2>
+
+        <div class="field-row">
+          <label for="left-date">Date</label>
+          <div class="input-with-clear">
+            <input id="left-date" type="date" aria-describedby="left-date-hint" />
+            <button class="btn-icon clear" data-clear="left-date" aria-label="Clear date">×</button>
+          </div>
+          <div id="left-date-hint" class="hint">Required</div>
+        </div>
+
+        <div class="field-row">
+          <label for="left-time">Time</label>
+          <div class="input-with-clear">
+            <input id="left-time" type="time" step="1" aria-describedby="left-time-hint" />
+            <button class="btn-icon clear" data-clear="left-time" aria-label="Clear time">×</button>
+          </div>
+          <div id="left-time-hint" class="hint">Use HH:mm:ss (milliseconds preserved as 000 if omitted)</div>
+        </div>
+
+        <div class="field-row">
+          <label for="left-zone">Timezone</label>
+          <div class="input-with-clear">
+            <input id="left-zone" list="tz-list" inputmode="text" autocomplete="off" aria-describedby="left-zone-hint" />
+            <button class="btn-icon clear" data-clear="left-zone" aria-label="Clear timezone">×</button>
+          </div>
+          <div id="left-zone-hint" class="hint">Type to search IANA timezones</div>
+        </div>
+
+        <datalist id="tz-list"></datalist>
+
+        <div class="divider" role="separator" aria-hidden="true"></div>
+
+        <div class="field-row">
+          <label for="left-ms">Milliseconds since epoch (UTC)</label>
+          <div class="input-with-copy">
+            <input id="left-ms" type="text" readonly />
+            <button id="copy-left-ms" class="btn small" aria-live="polite" aria-label="Copy milliseconds">Copy</button>
+          </div>
+        </div>
+
+        <div class="field-row compact">
+          <label>ISO 8601 (UTC)</label>
+          <output id="left-iso-utc" class="mono"></output>
+        </div>
+
+        <div id="left-info" class="info" role="status" aria-live="polite"></div>
+        <div id="left-warning" class="warning" role="alert"></div>
+        <div id="left-ambiguous" class="ambiguous hidden">
+          <span>Ambiguous time; using earlier offset.</span>
+          <label class="toggle">
+            <input id="left-use-later" type="checkbox" />
+            <span>Use later offset</span>
+          </label>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="right-title">
+        <h2 id="right-title">Milliseconds → Date</h2>
+
+        <div class="field-row">
+          <label for="right-ms">Milliseconds</label>
+          <div class="input-with-clear">
+            <input id="right-ms" type="text" inputmode="numeric" aria-describedby="right-ms-hint" />
+            <div class="inline-actions">
+              <button id="btn-now" class="btn small" type="button">Now</button>
+              <button class="btn-icon clear" data-clear="right-ms" aria-label="Clear milliseconds">×</button>
+            </div>
+          </div>
+          <div id="right-ms-hint" class="hint">Accepts negative and large integers</div>
+        </div>
+
+        <div class="field-row">
+          <label for="right-zone">Timezone</label>
+          <div class="input-with-clear">
+            <input id="right-zone" list="tz-list" inputmode="text" autocomplete="off" aria-describedby="right-zone-hint" />
+            <button class="btn-icon clear" data-clear="right-zone" aria-label="Clear timezone">×</button>
+          </div>
+          <div id="right-zone-hint" class="hint">Type to search IANA timezones</div>
+        </div>
+
+        <div class="divider" role="separator" aria-hidden="true"></div>
+
+        <div class="grid two">
+          <div class="field-row">
+            <label>Date</label>
+            <output id="right-date" class="mono"></output>
+          </div>
+          <div class="field-row">
+            <label>Time</label>
+            <output id="right-time" class="mono"></output>
+          </div>
+        </div>
+
+        <div class="field-row compact">
+          <label>ISO (timezone)</label>
+          <output id="right-iso-zone" class="mono"></output>
+        </div>
+        <div class="field-row compact">
+          <label>ISO (UTC)</label>
+          <output id="right-iso-utc" class="mono"></output>
+        </div>
+
+        <div id="right-info" class="info" role="status" aria-live="polite"></div>
+        <div id="right-warning" class="warning" role="alert"></div>
+      </section>
+      </div>
+    </main>
+
+    <footer class="footer">
+      <span class="muted">Local times rely on IANA time zones via the browser.</span>
+    </footer>
+
+    <script src="app.js" type="module"></script>
+  </body>
+  </html>
